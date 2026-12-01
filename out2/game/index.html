@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<title>Emberwood Survival — chop, build, survive the night</title>
+<style>
+  :root { --panel: rgba(16, 26, 18, 0.82); --line: rgba(255, 255, 255, 0.14); --ink: #f3ead8; --amber: #ffd166; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2f45; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Top HUD bar */
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 14px; align-items: center; padding: 10px 14px;
+    background: linear-gradient(rgba(10,16,10,0.85), rgba(10,16,10,0.55) 80%, transparent); pointer-events: none; z-index: 5; }
+  #hud .title { font-weight: 800; letter-spacing: 0.4px; font-size: 17px; color: var(--amber); text-shadow: 0 2px 6px rgba(0,0,0,0.7); white-space: nowrap; }
+  .meter { display: flex; align-items: center; gap: 6px; min-width: 150px; }
+  .meter .ico { font-size: 15px; }
+  .bar { flex: 1; height: 12px; border-radius: 7px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 6px; transition: width 0.2s; }
+  #health-fill { background: linear-gradient(#f87171, #dc2626); width: 100%; }
+  #hunger-fill { background: linear-gradient(#fbbf24, #d97706); width: 100%; }
+  .meter b { font-size: 12px; min-width: 52px; text-shadow: 0 1px 3px #000; }
+  .clockbox { text-align: center; line-height: 1.15; min-width: 86px; }
+  .clockbox b { font-size: 15px; display: block; }
+  .clockbox span { font-size: 12px; opacity: 0.9; }
+  #phase-label.night { color: #a5b4fc; }
+  #wolves-label { color: #fca5a5; font-weight: 700; font-size: 13px; min-width: 0; }
+  #mute-btn { pointer-events: auto; margin-left: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+
+  /* Hotbar */
+  #hotbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; pointer-events: none; }
+  .slot { width: 64px; padding: 6px 4px 5px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .slot .ico { font-size: 20px; display: block; }
+  .slot .nm { font-size: 11px; opacity: 0.85; display: block; }
+  .slot b { font-size: 15px; color: var(--amber); }
+  .tag { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 8px; z-index: 5; }
+  .tag span { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; }
+
+  /* Controls hint */
+  #help { position: fixed; left: 14px; bottom: 14px; z-index: 5; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 11px; font-size: 12px; line-height: 1.55; max-width: 250px; }
+  #help b { color: var(--amber); }
+
+  /* Toast */
+  #toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 6; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-size: 14px; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; max-width: 80vw; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Build menu */
+  #build-menu { position: fixed; right: 14px; top: 64px; width: 300px; z-index: 7; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px; display: none; }
+  #build-menu.open { display: block; }
+  #build-menu h2 { margin: 0 0 10px; font-size: 16px; color: var(--amber); }
+  #build-menu h2 span { font-size: 11px; color: var(--ink); opacity: 0.7; font-weight: 400; }
+  #build-menu button { display: block; width: 100%; text-align: left; margin-bottom: 8px; background: rgba(255,209,102,0.12);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; color: var(--ink); cursor: pointer; font-family: inherit; }
+  #build-menu button:hover:not(:disabled) { background: rgba(255,209,102,0.25); }
+  #build-menu button.cant { opacity: 0.45; cursor: not-allowed; }
+  #build-menu button b { display: block; font-size: 14px; }
+  #build-menu button span { display: block; font-size: 12px; opacity: 0.85; }
+  #build-menu button i { display: block; font-size: 12px; color: var(--amber); font-style: normal; margin-top: 2px; }
+  #build-menu p { font-size: 12px; opacity: 0.8; margin: 4px 0 0; }
+
+  /* Title / death banner */
+  #banner { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(6, 12, 8, 0.55); }
+  #banner.hidden { display: none; }
+  #banner .card { background: rgba(16, 26, 18, 0.94); border: 1px solid rgba(255,209,102,0.35); border-radius: 16px; padding: 28px 34px;
+    text-align: center; max-width: 520px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  #banner h1 { margin: 0 0 4px; font-size: 34px; color: var(--amber); letter-spacing: 0.5px; }
+  #banner .sub { margin: 0 0 14px; font-size: 14px; opacity: 0.9; }
+  #banner p { font-size: 14px; line-height: 1.6; margin: 0 0 18px; }
+  #banner-btn { background: var(--amber); color: #241a05; border: 0; border-radius: 10px; padding: 12px 26px; font-size: 16px; font-weight: 800; cursor: pointer; }
+  #banner-btn:hover { filter: brightness(1.08); }
+  #banner .keys { font-size: 12px; opacity: 0.75; margin-top: 14px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Emberwood Survival: chop trees, gather berries, build a campfire and survive the wolves at night"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="hud">
+  <div class="title">🔥 Emberwood</div>
+  <div class="meter"><span class="ico">❤️</span><div class="bar"><div id="health-fill"></div></div><b id="health-text">100 / 100</b></div>
+  <div class="meter"><span class="ico">🍖</span><div class="bar"><div id="hunger-fill"></div></div><b id="hunger-text">100 / 100</b></div>
+  <div class="clockbox"><b id="day-label">Day 1</b><span id="clock-label">06:00</span></div>
+  <div class="clockbox"><b id="phase-label">☀️ Day</b><span id="wolves-label"></span></div>
+  <button id="mute-btn" type="button">🔊 Sound</button>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="build-menu" aria-label="Build and craft menu"></div>
+
+<div id="hotbar" aria-label="Inventory">
+  <div class="slot"><span class="ico">🪵</span><span class="nm">Wood</span><b id="inv-wood">0</b></div>
+  <div class="slot"><span class="ico">🪨</span><span class="nm">Stone</span><b id="inv-stone">0</b></div>
+  <div class="slot"><span class="ico">🫐</span><span class="nm">Berries</span><b id="inv-berry">2</b></div>
+  <div class="slot"><span class="ico">🔥</span><span class="nm">Torch</span><b id="inv-torch">0</b></div>
+</div>
+<div class="tag"><span id="spear-tag">🗡️ Spear</span><span id="torch-tag">🔥 Torch lit</span></div>
+
+<div id="help"><b>WASD / arrows</b> move · <b>Click / Space</b> chop, mine &amp; attack<br><b>E</b> gather · <b>Q</b> eat berry · <b>B</b> build menu (1–4)<br><b>M</b> mute · Stay by the fire at night 🐺</div>
+
+<div id="banner">
+  <div class="card">
+    <h1 id="banner-title">🔥 Emberwood Survival</h1>
+    <p class="sub">Chop. Build. Eat. Don't let the dark take you.</p>
+    <p id="banner-text">You wake in a pine clearing with an axe, an empty belly and a long day ahead.
+      Gather wood, stone and berries, raise a campfire before dusk — and when the wolves
+      come out at night, keep the fire between you and them.</p>
+    <button id="banner-btn" type="button">▶ Start surviving</button>
+    <div class="keys">WASD move · Click / Space gather &amp; attack · E gather · Q eat berry<br>B build (1 campfire · 2 wall · 3 torch · 4 spear) · M mute</div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
